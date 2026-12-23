@@ -20,26 +20,6 @@ index 39bb5fd..1390b31 100644
  	ConfigSetting("XmbThemeType", SETTING(g_Config, iXmbThemeType), 0, CfgFlag::DEFAULT),
  	ConfigSetting("XmbThemeColorMode", SETTING(g_Config, iXmbThemeColorMode), 0, CfgFlag::DEFAULT),
  	ConfigSetting("XmbThemeWallpaperMode", SETTING(g_Config, iXmbThemeWallpaperMode), 0, CfgFlag::DEFAULT),
-diff --git a/UI/EmuScreen.cpp b/UI/EmuScreen.cpp
-index 390cd43..2075c6d 100644
---- a/UI/EmuScreen.cpp
-+++ b/UI/EmuScreen.cpp
-@@ -86,6 +86,7 @@ using namespace std::placeholders;
- #include "UI/MainScreen.h"
- #include "UI/Background.h"
- #include "UI/EmuScreen.h"
-+
- #include "UI/ImposeHome.h"
- #include "UI/GameBootAnimation.h"
- #include "UI/DevScreens.h"
-@@ -178,6 +179,7 @@ void EmuScreen::SetPSPAnalog(int iInternalScreenRotation, int stick, float x, fl
- 
- EmuScreen::EmuScreen(const Path &filename, const Path &mountIso, std::optional<bool> umdAutoboot)
- 	: gamePath_(filename), mountIso_(mountIso), umdAutoboot_(umdAutoboot), imposeHome_(std::make_unique<ImposeHomeScreen>()) {
-+	g_bootedOnce = true;
- 	saveStateSlot_ = SaveState::GetCurrentSlot();
- 	g_controlMapper.AddListener(this);
- 
 diff --git a/UI/FirmwareScreen.cpp b/UI/FirmwareScreen.cpp
 index 6480bee..dd20f21 100644
 --- a/UI/FirmwareScreen.cpp
@@ -92,10 +72,18 @@ index 7ebba37..f05386e 100644
  	initTouchPos(&config->touchPauseKey, Pause_button_center_X, Pause_button_center_Y, 0.8f);
  
 diff --git a/UI/MainScreen.cpp b/UI/MainScreen.cpp
-index 7ed0c2c..78044fa 100644
+index 7ed0c2c..34ededd 100644
 --- a/UI/MainScreen.cpp
 +++ b/UI/MainScreen.cpp
-@@ -38,6 +38,7 @@
+@@ -31,6 +31,7 @@
+ #include "Common/UI/ScreenManager.h"
+ #include "Common/File/FileUtil.h"
+ #include "Common/StringUtils.h"
++#include "Common/TimeUtil.h"
+ #include "Core/System.h"
+ #include "Core/Util/RecentFiles.h"
+ #include "Core/ELF/ParamSFO.h"
+@@ -38,6 +39,7 @@
  
  #include "UI/BackgroundAudio.h"
  #include "UI/EmuScreen.h"
@@ -103,49 +91,55 @@ index 7ed0c2c..78044fa 100644
  #include "UI/MainScreen.h"
  #include "UI/GamePacker.h"
  #include "UI/GameScreen.h"
-@@ -232,6 +233,8 @@ static int g_lastMainScreenTab = -1;
- // Tab indices shift when the Recent tab isn't shown, so the saved tab only applies if this matches.
- static bool g_lastMainScreenHadRecent = false;
- 
-+bool g_bootedOnce = false;
-+
- MainScreen::MainScreen() {
- 	g_BackgroundAudio.SetGame(Path());
- 	packGeneration_ = GamePacker::Generation();
-@@ -764,6 +767,19 @@ void MainScreen::update() {
+@@ -764,6 +766,23 @@ void MainScreen::update() {
  	UIScreen::update();
  	UpdateUIState(UISTATE_MENU);
  
-+	// PSP EMU: after first-time setup, go straight to the XMB. With no firmware yet, ask for it.
-+	static bool firmwareOffered = false;
-+	if (!g_bootedOnce && g_Config.bLaunchXmbAtStartup && !PSP_IsInited()) {
++	// PSP EMU: the XMB is the home screen, so whenever this menu comes up, go back to it.
++	// With no firmware yet, ask for it. If the XMB keeps failing, stay here instead of looping.
++	static double lastOpen = -1000.0;
++	static int quickStarts = 0;
++	const double now = time_now_d();
++	if (g_Config.bLaunchXmbAtStartup && !PSP_IsInited() && now - lastOpen > 2.0) {
 +		const Path vsh = GetVSHBootPath();
-+		if (!vsh.empty()) {
-+			g_bootedOnce = true;
-+			System_PostUIMessage(UIMessage::REQUEST_GAME_BOOT, vsh.ToString());
-+		} else if (!firmwareOffered) {
-+			firmwareOffered = true;
++		if (vsh.empty()) {
++			lastOpen = now;
 +			screenManager()->push(new FirmwareScreen(Path()));
++		} else if (quickStarts < 3) {
++			quickStarts = now - lastOpen < 15.0 ? quickStarts + 1 : 0;
++			lastOpen = now;
++			System_PostUIMessage(UIMessage::REQUEST_GAME_BOOT, vsh.ToString());
 +		}
 +	}
 +
  #ifdef DARWIN_CLOUD_DOWNLOADS
  	if (!g_cloudLaunchPath.empty()) {
  		std::string error;
-diff --git a/UI/MainScreen.h b/UI/MainScreen.h
-index a113570..666c9d2 100644
---- a/UI/MainScreen.h
-+++ b/UI/MainScreen.h
-@@ -43,6 +43,9 @@ struct HighlightedBackground {
- // download carries on. Does nothing except on iOS.
- void DropCloudLaunch();
+diff --git a/UI/PauseScreen.cpp b/UI/PauseScreen.cpp
+index c1c9b33..7a99823 100644
+--- a/UI/PauseScreen.cpp
++++ b/UI/PauseScreen.cpp
+@@ -834,7 +834,8 @@ void GamePauseScreen::CreateViews() {
+ 		auto di = GetI18NCategory(I18NCat::DIALOG);
+ 		exit = new Choice(di->T("Exit"), ImageID("I_EXIT"));
+ 	} else {
+-		exit = new Choice(pa->T("Exit to menu"), ImageID("I_EXIT"));
++		// PSP EMU: leaving a game goes to the XMB, which is home.
++		exit = new Choice(g_Config.bLaunchXmbAtStartup ? "Back to XMB" : pa->T("Exit to menu"), ImageID("I_EXIT"));
+ 	}
+ 	exit->SetRoundCorners();
  
-+// PSP EMU: set once anything has booted, so leaving the XMB stays in the menu.
-+extern bool g_bootedOnce;
-+
- class MainScreen : public UIBaseScreen {
- public:
- 	MainScreen();
+@@ -855,6 +856,10 @@ void GamePauseScreen::CreateViews() {
+ 
+ 	exit->OnClick.Handle(this, &GamePauseScreen::OnExit);
+ 	exit->SetEnabled(!bootPending_);
++	// Nothing to exit to from the XMB itself.
++	if (g_Config.bLaunchXmbAtStartup && PSP_CoreParameter().fileToStart.GetFilename() == "vshmain.prx") {
++		exit->SetVisibility(UI::V_GONE);
++	}
+ 
+ 	if (middleColumn) {
+ 		middleColumn->SetSpacing(12.0f);
 diff --git a/android/build.gradle.kts b/android/build.gradle.kts
 index ae1a498..2006ff3 100644
 --- a/android/build.gradle.kts
