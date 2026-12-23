@@ -11,13 +11,16 @@ def rewrite(path, fix):
     if new != text:
         open(path, 'w', encoding='utf-8', newline='').write(new)
 
+def name(text):
+    return NAME.sub('PSP EMU', text.replace('PPSSPP regular/Gold', 'app installs'))
+
 def lang(line):
-    return NAME.sub('PSP EMU', line) if '=' in line and not line.startswith('#') else line
+    return name(line) if '=' in line and not line.startswith('#') else line
 
 def code(line):
     if line.lstrip().startswith(('#', '//')) or 'UserAgent' in line or 'TAG' in line:
         return line
-    return STRING.sub(lambda m: m[0] if '://' in m[0] or '/' in m[0] else NAME.sub('PSP EMU', m[0]), line)
+    return STRING.sub(lambda m: m[0] if '://' in m[0] or 'PPSSPP/' in m[0] else name(m[0]), line)
 
 for p in glob.glob('assets/lang/*.ini'):
     rewrite(p, lang)
