@@ -1,0 +1,54 @@
+name: Build APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/build-apk.yml']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-apk-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # PPSSPP v2.0.2, pinned to the exact commit
+  PPSSPP_COMMIT: facf1f401c5fe1cf56c66463352c80ec1f2f7419
+  PPSSPP_TAG: v2.0.2
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Fetch PPSSPP
+        uses: actions/checkout@v7
+        with:
+          repository: hrydgard/ppsspp
+          ref: ${{ env.PPSSPP_COMMIT }}
+          submodules: recursive
+
+      - name: Set up Java
+        uses: actions/setup-java@v6.3.0
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Prepare
+        run: |
+          # The version number comes from the git tag
+          git tag -f "$PPSSPP_TAG"
+          # Phones only: skip the x86_64 build to save time
+          sed -i 's/"armeabi-v7a", "arm64-v8a", "x86_64"/"armeabi-v7a", "arm64-v8a"/' android/build.gradle.kts
+
+      - name: Build
+        run: ./gradlew assembleNormalOptimized --stacktrace
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v7
+        with:
+          name: PSP-apk
+          path: android/build/outputs/apk/normal/optimized/*.apk
+          if-no-files-found: error
