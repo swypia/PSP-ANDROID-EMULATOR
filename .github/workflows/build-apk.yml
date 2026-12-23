@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['.github/workflows/build-apk.yml']
+    paths: ['.github/workflows/build-apk.yml', 'patches/**', 'overlay/**']
 
 permissions:
   contents: read
@@ -30,6 +30,11 @@ jobs:
           ref: ${{ env.PPSSPP_COMMIT }}
           submodules: recursive
 
+      - name: Fetch PSP EMU changes
+        uses: actions/checkout@v7
+        with:
+          path: _psp
+
       - name: Set up Java
         uses: actions/setup-java@v6.3.0
         with:
@@ -38,6 +43,10 @@ jobs:
 
       - name: Prepare
         run: |
+          # Our changes and icons on top of PPSSPP
+          git apply --verbose _psp/patches/psp-emu.patch
+          cp -r _psp/overlay/. .
+          rm -rf _psp
           # The version number comes from the git tag
           git tag -f "$PPSSPP_TAG"
           # Phones only: skip the x86_64 build to save time
@@ -49,6 +58,6 @@ jobs:
       - name: Upload APK
         uses: actions/upload-artifact@v7
         with:
-          name: PSP-apk
+          name: PSP-EMU-apk
           path: android/build/outputs/apk/normal/optimized/*.apk
           if-no-files-found: error

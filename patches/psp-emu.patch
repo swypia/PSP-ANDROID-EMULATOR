@@ -1,0 +1,147 @@
+diff --git a/Core/Config.cpp b/Core/Config.cpp
+index 39bb5fd..1390b31 100644
+--- a/Core/Config.cpp
++++ b/Core/Config.cpp
+@@ -466,7 +466,7 @@ static constexpr ConfigSetting generalSettings[] = {
+ 	ConfigSetting("CacheFullIsoInRam", SETTING(g_Config, bCacheFullIsoInRam), false, CfgFlag::PER_GAME)
+ 		.Label(I18NCat::SYSTEM, "Cache full ISO in RAM"),
+ 	ConfigSetting("AutoUpgradeFirmware", SETTING(g_Config, bAutoUpgradeFirmware), true, CfgFlag::DEFAULT),
+-	ConfigSetting("LaunchXmbAtStartup", SETTING(g_Config, bLaunchXmbAtStartup), false, CfgFlag::DEFAULT)
++	ConfigSetting("LaunchXmbAtStartup", SETTING(g_Config, bLaunchXmbAtStartup), true, CfgFlag::DEFAULT)
+ 		.Label(I18NCat::SYSTEM, "Launch XMB at startup"),
+ 	ConfigSetting("CSOPreset", SETTING(g_Config, iCSOPreset), 0, CfgFlag::DEFAULT),
+ 	ConfigSetting("PackKeepOriginal", SETTING(g_Config, bPackKeepOriginal), false, CfgFlag::DEFAULT),
+@@ -1561,7 +1561,7 @@ static constexpr ConfigSetting systemParamSettings[] = {
+ 	ConfigSetting("WlanPowerSave", SETTING(g_Config, bWlanPowerSave), (bool) PSP_SYSTEMPARAM_WLAN_POWERSAVE_OFF, CfgFlag::PER_GAME),
+ 	ConfigSetting("EncryptSave", SETTING(g_Config, bEncryptSave), true, CfgFlag::PER_GAME | CfgFlag::REPORT),
+ 	ConfigSetting("VshUmdAutoboot", SETTING(g_Config, bVshUmdAutoboot), false, CfgFlag::DEFAULT),
+-	ConfigSetting("XmbDiscImageSource", SETTING(g_Config, iXmbDiscImageSource), (int)XmbDiscImageSource::CURRENT_FOLDER, CfgFlag::DEFAULT),
++	ConfigSetting("XmbDiscImageSource", SETTING(g_Config, iXmbDiscImageSource), (int)XmbDiscImageSource::MEMSTICK_ISO, CfgFlag::DEFAULT),
+ 	ConfigSetting("XmbThemeType", SETTING(g_Config, iXmbThemeType), 0, CfgFlag::DEFAULT),
+ 	ConfigSetting("XmbThemeColorMode", SETTING(g_Config, iXmbThemeColorMode), 0, CfgFlag::DEFAULT),
+ 	ConfigSetting("XmbThemeWallpaperMode", SETTING(g_Config, iXmbThemeWallpaperMode), 0, CfgFlag::DEFAULT),
+diff --git a/UI/EmuScreen.cpp b/UI/EmuScreen.cpp
+index 390cd43..2075c6d 100644
+--- a/UI/EmuScreen.cpp
++++ b/UI/EmuScreen.cpp
+@@ -86,6 +86,7 @@ using namespace std::placeholders;
+ #include "UI/MainScreen.h"
+ #include "UI/Background.h"
+ #include "UI/EmuScreen.h"
++
+ #include "UI/ImposeHome.h"
+ #include "UI/GameBootAnimation.h"
+ #include "UI/DevScreens.h"
+@@ -178,6 +179,7 @@ void EmuScreen::SetPSPAnalog(int iInternalScreenRotation, int stick, float x, fl
+ 
+ EmuScreen::EmuScreen(const Path &filename, const Path &mountIso, std::optional<bool> umdAutoboot)
+ 	: gamePath_(filename), mountIso_(mountIso), umdAutoboot_(umdAutoboot), imposeHome_(std::make_unique<ImposeHomeScreen>()) {
++	g_bootedOnce = true;
+ 	saveStateSlot_ = SaveState::GetCurrentSlot();
+ 	g_controlMapper.AddListener(this);
+ 
+diff --git a/UI/GamepadEmu.cpp b/UI/GamepadEmu.cpp
+index 7ebba37..f05386e 100644
+--- a/UI/GamepadEmu.cpp
++++ b/UI/GamepadEmu.cpp
+@@ -872,8 +872,9 @@ void InitPadLayout(TouchControlConfig *config, DeviceOrientation orientation, fl
+ 		if (config->touchPauseKey.y < 0.0f || config->touchPauseKey.y > 1.0f) {
+ 			config->touchPauseKey.y = -1;
+ 		}
+-		config->touchPauseKey.show = true;
+ 	}
++	// PSP EMU: this is the menu button, so it is always there.
++	config->touchPauseKey.show = true;
+ 
+ 	initTouchPos(&config->touchPauseKey, Pause_button_center_X, Pause_button_center_Y, 0.8f);
+ 
+diff --git a/UI/MainScreen.cpp b/UI/MainScreen.cpp
+index 7ed0c2c..78044fa 100644
+--- a/UI/MainScreen.cpp
++++ b/UI/MainScreen.cpp
+@@ -38,6 +38,7 @@
+ 
+ #include "UI/BackgroundAudio.h"
+ #include "UI/EmuScreen.h"
++#include "UI/FirmwareScreen.h"
+ #include "UI/MainScreen.h"
+ #include "UI/GamePacker.h"
+ #include "UI/GameScreen.h"
+@@ -232,6 +233,8 @@ static int g_lastMainScreenTab = -1;
+ // Tab indices shift when the Recent tab isn't shown, so the saved tab only applies if this matches.
+ static bool g_lastMainScreenHadRecent = false;
+ 
++bool g_bootedOnce = false;
++
+ MainScreen::MainScreen() {
+ 	g_BackgroundAudio.SetGame(Path());
+ 	packGeneration_ = GamePacker::Generation();
+@@ -764,6 +767,19 @@ void MainScreen::update() {
+ 	UIScreen::update();
+ 	UpdateUIState(UISTATE_MENU);
+ 
++	// PSP EMU: after first-time setup, go straight to the XMB. With no firmware yet, ask for it.
++	static bool firmwareOffered = false;
++	if (!g_bootedOnce && g_Config.bLaunchXmbAtStartup && !PSP_IsInited()) {
++		const Path vsh = GetVSHBootPath();
++		if (!vsh.empty()) {
++			g_bootedOnce = true;
++			System_PostUIMessage(UIMessage::REQUEST_GAME_BOOT, vsh.ToString());
++		} else if (!firmwareOffered) {
++			firmwareOffered = true;
++			screenManager()->push(new FirmwareScreen(Path()));
++		}
++	}
++
+ #ifdef DARWIN_CLOUD_DOWNLOADS
+ 	if (!g_cloudLaunchPath.empty()) {
+ 		std::string error;
+diff --git a/UI/MainScreen.h b/UI/MainScreen.h
+index a113570..666c9d2 100644
+--- a/UI/MainScreen.h
++++ b/UI/MainScreen.h
+@@ -43,6 +43,9 @@ struct HighlightedBackground {
+ // download carries on. Does nothing except on iOS.
+ void DropCloudLaunch();
+ 
++// PSP EMU: set once anything has booted, so leaving the XMB stays in the menu.
++extern bool g_bootedOnce;
++
+ class MainScreen : public UIBaseScreen {
+ public:
+ 	MainScreen();
+diff --git a/android/build.gradle.kts b/android/build.gradle.kts
+index ae1a498..2006ff3 100644
+--- a/android/build.gradle.kts
++++ b/android/build.gradle.kts
+@@ -118,7 +118,7 @@ android {
+ 	}
+ 
+ 	defaultConfig {
+-		applicationId = "org.ppsspp.ppsspp"
++		applicationId = "com.swypia.psp"
+ 		// Access the git version info via the extension
+ 		if (gitVersionName != "unknown") {
+ 			println("INFO: Overriding Android Version Name, Code: $gitVersionName $gitVersionCode")
+@@ -193,7 +193,7 @@ android {
+ 	productFlavors {
+ 		create("normal") {
+ 			isDefault = true
+-			applicationId = "org.ppsspp.ppsspp"
++			applicationId = "com.swypia.psp"
+ 			dimension = "variant"
+ 			externalNativeBuild {
+ 				cmake {
+diff --git a/android/res/values/strings.xml b/android/res/values/strings.xml
+index cde748f..b7034c6 100644
+--- a/android/res/values/strings.xml
++++ b/android/res/values/strings.xml
+@@ -1,7 +1,7 @@
+ <?xml version="1.0" encoding="utf-8"?>
+ <resources>
+ 
+-    <string name="app_name">PPSSPP</string>
++    <string name="app_name">PSP EMU</string>
+     <string name="shortcut_name">PPSSPP shortcut</string>
+     <string name="shortcut_choose_game">Game</string>
+     <string name="shortcut_choose_xmb">XMB (PSP system menu)</string>

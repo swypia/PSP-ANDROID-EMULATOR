@@ -1,16 +1,19 @@
-# PSP for Android
+# PSP EMU
 
-Built on [PPSSPP](https://github.com/hrydgard/ppsspp) 2.0.2. Current stage: an unchanged PPSSPP build, to prove the pipeline works.
+Built on [PPSSPP](https://github.com/hrydgard/ppsspp) 2.0.2. Package `com.swypia.psp`. Opens straight into the XMB, with the menu button at the top centre.
+
+## First launch
+1. Choose a folder and allow access. Put games (ISO/CSO) in its `ISO` subfolder.
+2. Install the official 6.61 update on the firmware screen.
+3. From then on the app opens into the XMB.
 
 ## Get the APK
-Actions tab → **Build APK** → open the latest successful run → download **PSP-apk** and unzip it.
-
-This build uses PPSSPP's own package name, so uninstall the official PPSSPP first if Android refuses to install it.
+Actions tab → **Build APK** → open the latest successful run → download **PSP-EMU-apk** and unzip it.
 
 ## Firmware
-No Sony firmware or games are included. In the app: Settings → System → PSP firmware (XMB), then supply the official 6.61 update.
+No Sony firmware or games are included.
 
 ## Licence
-GPL-2.0-or-later, as PPSSPP requires. PPSSPP is © its authors. Source for this build: the commit pinned in `.github/workflows/build-apk.yml`, plus the changes made in that file.
+GPL-2.0-or-later, as PPSSPP requires. PPSSPP is © its authors. Source for this build: the commit pinned in `.github/workflows/build-apk.yml`, plus `patches/`, `overlay/` and the changes made in that file.
 
 Not affiliated with Sony or the PPSSPP project.
