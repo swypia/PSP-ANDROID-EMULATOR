@@ -30,7 +30,7 @@ index 39bb5fd..fbcc420 100644
  	ConfigSetting("XmbThemeColorMode", SETTING(g_Config, iXmbThemeColorMode), 0, CfgFlag::DEFAULT),
  	ConfigSetting("XmbThemeWallpaperMode", SETTING(g_Config, iXmbThemeWallpaperMode), 0, CfgFlag::DEFAULT),
 diff --git a/UI/Background.cpp b/UI/Background.cpp
-index bdc9011..f02b13d 100644
+index bdc9011..ec67e26 100644
 --- a/UI/Background.cpp
 +++ b/UI/Background.cpp
 @@ -402,7 +402,7 @@ void DrawBackground(UIContext &dc, float alpha, Lin::Vec3 focus) {
@@ -38,24 +38,24 @@ index bdc9011..f02b13d 100644
  			break;
  		case BackgroundAnimation::WAVE:
 -			g_Animation.reset(new WaveAnimation());
-+			g_Animation.reset(nullptr);  // PSP EMU: no wave
++			g_Animation.reset(nullptr);  // SwyPSP: no wave
  			break;
  		case BackgroundAnimation::MOVING_BACKGROUND:
  			g_Animation.reset(new MovingBackground());
 diff --git a/UI/FirmwareScreen.cpp b/UI/FirmwareScreen.cpp
-index 6480bee..b190fa6 100644
+index 6480bee..511c726 100644
 --- a/UI/FirmwareScreen.cpp
 +++ b/UI/FirmwareScreen.cpp
 @@ -113,6 +113,17 @@ void FirmwareScreen::CreateContentViews(UI::ViewGroup *parent) {
  	// The description needs no scan, so it's there while loading too.
  	list->Add(new HintView(sy->T("FirmwareSources", "Installing a PSP firmware can improve game compatibility, gives some games their proper fonts, and lets you run the XMB, the real PSP's main menu. PPSSPP works without one, but having one installed is highly recommended.")));
  
-+	// PSP EMU: setup steps, shown until there's an XMB to start.
++	// SwyPSP: setup steps, shown until there's an XMB to start.
 +	if (scanned_ && !info_.hasVsh) {
 +		ChoiceGroup *steps = list->Add(new ChoiceGroup("How to set up the XMB"));
 +		steps->Add(new HintView(
 +			"1. Tap \"Download 6.61 from Sony\". Your browser saves EBOOT.PBP. If it warns about the download, choose to keep it.\n"
-+			"2. Come back to PSP EMU.\n"
++			"2. Come back to SwyPSP.\n"
 +			"3. Tap \"Install PSP firmware update\" and pick EBOOT.PBP from your Download folder.\n"
 +			"4. When it finishes, tap \"Launch XMB\".\n"
 +			"Games: put ISO or CSO files in the ISO folder inside the folder you chose."));
@@ -68,7 +68,7 @@ index 6480bee..b190fa6 100644
  	});
  	launch->SetEnabled(!gameRunning && info_.hasVsh && FirmwareVersionSupportsVSH(info_.version));
  
-+	// PSP EMU: the file comes from Sony's own update server, we don't ship it.
++	// SwyPSP: the file comes from Sony's own update server, we don't ship it.
 +	Choice *download = actions->Add(new Choice("Download 6.61 from Sony"));
 +	download->OnClick.Add([](UI::EventParams &) {
 +		System_LaunchUrl(LaunchUrlType::BROWSER_URL, "http://du01.psp.update.playstation.org/update/psp/image/us/2014_1212_6be8878f475ac5b1a499b95ab2f7d301/EBOOT.PBP");
@@ -92,7 +92,7 @@ index 6480bee..b190fa6 100644
  		groups->Add(new NoticeView(NoticeLevel::INFO,
  			sy->T("FirmwareNeedsNoGame", "Stop the game to change the installed firmware"), ""));
 diff --git a/UI/GamepadEmu.cpp b/UI/GamepadEmu.cpp
-index 7ebba37..f05386e 100644
+index 7ebba37..cad89c3 100644
 --- a/UI/GamepadEmu.cpp
 +++ b/UI/GamepadEmu.cpp
 @@ -872,8 +872,9 @@ void InitPadLayout(TouchControlConfig *config, DeviceOrientation orientation, fl
@@ -101,13 +101,13 @@ index 7ebba37..f05386e 100644
  		}
 -		config->touchPauseKey.show = true;
  	}
-+	// PSP EMU: this is the menu button, so it is always there.
++	// SwyPSP: this is the menu button, so it is always there.
 +	config->touchPauseKey.show = true;
  
  	initTouchPos(&config->touchPauseKey, Pause_button_center_X, Pause_button_center_Y, 0.8f);
  
 diff --git a/UI/MainScreen.cpp b/UI/MainScreen.cpp
-index 7ed0c2c..d1623e2 100644
+index 7ed0c2c..391b658 100644
 --- a/UI/MainScreen.cpp
 +++ b/UI/MainScreen.cpp
 @@ -31,6 +31,7 @@
@@ -166,7 +166,7 @@ index 7ed0c2c..d1623e2 100644
 -			bounds_.y + logoImg->h + (tiny ? 8 : 6),
 -			dc.GetTheme().infoStyle.fgColor);
 +		const FontStyle *style = GetTextStyle(dc, TextSize::Small);
-+		dc.DrawText(*style, "PSP EMU", bounds_.x + 8, bounds_.y + 8, dc.GetTheme().infoStyle.fgColor);
++		dc.DrawText(*style, "SwyPSP", bounds_.x + 8, bounds_.y + 8, dc.GetTheme().infoStyle.fgColor);
  	}
  
  	void GetContentDimensions(const UIContext &dc, float &w, float &h) const override {
@@ -175,7 +175,7 @@ index 7ed0c2c..d1623e2 100644
  	auto mm = GetI18NCategory(I18NCat::MAINMENU);
  	auto di = GetI18NCategory(I18NCat::DIALOG);
 -	const bool showGold = System_GetPropertyInt(SYSPROP_DEVICE_TYPE) != DEVICE_TYPE_VR;
-+	const bool showGold = false;  // PSP EMU
++	const bool showGold = false;  // SwyPSP
  	// Previously we hid the gold button when you already had gold, by setting showGold to this:
  	// !System_GetPropertyBool(SYSPROP_APP_GOLD) && (System_GetPropertyInt(SYSPROP_DEVICE_TYPE) != DEVICE_TYPE_VR);
  
@@ -194,7 +194,7 @@ index 7ed0c2c..d1623e2 100644
  	};
  
 -	if (!g_Config.sUpgradeMessage.empty()) {
-+	if (false) {  // PSP EMU: no upstream update notices
++	if (false) {  // SwyPSP: no upstream update notices
  		auto di = GetI18NCategory(I18NCat::DIALOG);
  		std::string upgradeMessage(di->T("New version of PPSSPP available"));
  		// The version only really fits in the horizontal layout.
@@ -202,7 +202,7 @@ index 7ed0c2c..d1623e2 100644
  	UIScreen::update();
  	UpdateUIState(UISTATE_MENU);
  
-+	// PSP EMU: the XMB is the home screen, so whenever this menu comes up, go back to it.
++	// SwyPSP: the XMB is the home screen, so whenever this menu comes up, go back to it.
 +	// With no firmware yet, ask for it. If the XMB keeps failing, stay here instead of looping.
 +	static double lastOpen = -1000.0;
 +	static int quickStarts = 0;
@@ -236,12 +236,14 @@ index 4a6ed49..dde0404 100644
  		helpGroup->Add(new UI::Choice(ms->T("WhatsThis", "What's this?"), ImageID("I_LINK_OUT_QUESTION")))->OnClick.Handle<MemStickScreen>(this, &MemStickScreen::OnHelp);
  	}
 diff --git a/UI/MiscScreens.cpp b/UI/MiscScreens.cpp
-index b888304..56ed3f9 100644
+index b888304..36466f4 100644
 --- a/UI/MiscScreens.cpp
 +++ b/UI/MiscScreens.cpp
-@@ -504,21 +504,12 @@ void LogoScreen::DrawForeground(UIContext &dc) {
+@@ -502,23 +502,15 @@ void LogoScreen::DrawForeground(UIContext &dc) {
+ 	auto gr = GetI18NCategory(I18NCat::GRAPHICS);
+ 	char temp[256];
  
- 	const float startY = bounds.centerY() - 70;
+-	const float startY = bounds.centerY() - 70;
  
 -	// Manually formatting UTF-8 is fun.  \xXX doesn't work everywhere.
 -	snprintf(temp, sizeof(temp), "%s Henrik Rydg%c%crd", cr->T_cstr("created", "Created by"), 0xC3, 0xA5);
@@ -253,20 +255,31 @@ index b888304..56ed3f9 100644
 -	}
 -	dc.Draw()->DrawImage(ImageID("I_LOGO"), bounds.centerX() + 45, startY, 1.5f, 0xFFFFFFFF, ALIGN_CENTER);
 -	//dc.Draw()->DrawTextShadow(UBUNTU48, "PPSSPP", bounds.w / 2, bounds.h / 2 - 30, textColor, ALIGN_CENTER);
-+	const float startY = bounds.centerY() - 40;
-+	dc.SetFontScale(2.0f, 2.0f);
-+	dc.DrawText(dc.GetTheme().uiFont, "PSP EMU", bounds.centerX(), startY, textColor, ALIGN_CENTER);
++	const float w = std::min(bounds.w * 0.5f, bounds.h * 0.65f);
++	const float h = w * (470.0f / 512.0f);
++	const float x = bounds.centerX() - w * 0.5f;
++	const float y = bounds.centerY() - h * 0.5f - 30.0f;
++	dc.Draw()->DrawImageStretch(ImageID("I_SWYPSP"), x, y, x + w, y + h, colorAlpha(0xFFFFFFFF, alphaText));
  	dc.SetFontScale(1.0f, 1.0f);
 -	dc.DrawText(dc.GetTheme().uiFont, temp, bounds.centerX(), startY + 70, textColor, ALIGN_CENTER);
 -	dc.DrawText(dc.GetTheme().uiFont, cr->T_cstr("license", "Free Software under GPL 2.0+"), bounds.centerX(), startY + 110, textColor, ALIGN_CENTER);
 -
 -	dc.DrawText(dc.GetTheme().uiFont, "www.ppsspp.org", bounds.centerX(), startY + 160, textColor, ALIGN_CENTER);
-+	dc.DrawText(dc.GetTheme().uiFont, "by swypia", bounds.centerX(), startY + 70, textColor, ALIGN_CENTER);
++	dc.DrawText(dc.GetTheme().uiFont, "SwyPSP by swypia", bounds.centerX(), y + h + 24, textColor, ALIGN_CENTER);
 +	(void)temp;
  
  #if !PPSSPP_PLATFORM(UWP) || defined(_DEBUG)
  	// Draw the graphics API, except on UWP where it's always D3D11
-@@ -564,7 +555,7 @@ class CreditsScroller : public UI::View {
+@@ -528,7 +520,7 @@ void LogoScreen::DrawForeground(UIContext &dc) {
+ 	// Add some emoji for testing.
+ 	apiName += CodepointToUTF8(0x1F41B) + CodepointToUTF8(0x1F41C) + CodepointToUTF8(0x1F914);
+ #endif
+-	dc.DrawText(dc.GetTheme().uiFont, apiName, bounds.centerX(), startY + 200, textColor, ALIGN_CENTER);
++	dc.DrawText(dc.GetTheme().uiFont, apiName, bounds.centerX(), y + h + 58, textColor, ALIGN_CENTER);
+ #endif
+ 
+ 	dc.Flush();
+@@ -564,7 +556,7 @@ class CreditsScroller : public UI::View {
  
  std::string_view CreditsScreen::GetTitle() const {
  	auto mm = GetI18NCategory(I18NCat::MAINMENU);
@@ -275,7 +288,7 @@ index b888304..56ed3f9 100644
  }
  
  void CreditsScreen::CreateDialogViews(UI::ViewGroup *parent) {
-@@ -611,46 +602,6 @@ void CreditsScreen::CreateDialogViews(UI::ViewGroup *parent) {
+@@ -611,46 +603,6 @@ void CreditsScreen::CreateDialogViews(UI::ViewGroup *parent) {
  		right->GetLayoutParams()->width = columnWidth;
  	}
  
@@ -322,12 +335,12 @@ index b888304..56ed3f9 100644
  }
  
  void CreditsScreen::update() {
-@@ -684,7 +635,17 @@ void CreditsScroller::Draw(UIContext &dc) {
+@@ -684,7 +636,17 @@ void CreditsScroller::Draw(UIContext &dc) {
  	specialthankssolarmystic += ')';
  
  	std::string_view credits[] = {
 -		System_GetPropertyBool(SYSPROP_APP_GOLD) ? "PPSSPP Gold" : "PPSSPP",
-+		"PSP EMU",
++		"SwyPSP",
 +		"by swypia",
 +		"",
 +		"",
@@ -341,6 +354,27 @@ index b888304..56ed3f9 100644
  		"",
  		cr->T("title", "A fast and portable PSP emulator"),
  		"",
+@@ -793,7 +755,7 @@ void CreditsScroller::Draw(UIContext &dc) {
+ 		"https://www.dolphin-emu.org",
+ 		"",
+ 		"",
+-		cr->T("info1", "PPSSPP is only intended to play games you own."),
++		cr->T("info1", "SwyPSP is only intended to play games you own."),
+ 		cr->T("info2", "Please make sure that you own the rights to any games"),
+ 		cr->T("info3", "you play by owning the UMD or by buying the digital"),
+ 		cr->T("info4", "download from the PSN store on your real PSP."),
+@@ -806,9 +768,9 @@ void CreditsScroller::Draw(UIContext &dc) {
+ 	char temp[256];
+ 	const char *version = g_Config.sVersionOverride.empty() ? PPSSPP_GIT_VERSION : g_Config.sVersionOverride.c_str();
+ 	if (System_GetPropertyBool(SYSPROP_APP_GOLD)) {
+-		snprintf(temp, sizeof(temp), "PPSSPP Gold %s", version);
++		snprintf(temp, sizeof(temp), "SwyPSP %s", version);
+ 	} else {
+-		snprintf(temp, sizeof(temp), "PPSSPP %s", version);
++		snprintf(temp, sizeof(temp), "SwyPSP %s", version);
+ 	}
+ 	credits[0] = (const char *)temp;
+ 
 diff --git a/UI/MiscViews.cpp b/UI/MiscViews.cpp
 index b7a8dbf..f2351d3 100644
 --- a/UI/MiscViews.cpp
@@ -355,7 +389,7 @@ index b7a8dbf..f2351d3 100644
  		if (settingsCategory[0] == '/') {
  			settingsUrl = join("https://www.ppsspp.org", settingsCategory);
 diff --git a/UI/PauseScreen.cpp b/UI/PauseScreen.cpp
-index c1c9b33..7a99823 100644
+index c1c9b33..d936905 100644
 --- a/UI/PauseScreen.cpp
 +++ b/UI/PauseScreen.cpp
 @@ -834,7 +834,8 @@ void GamePauseScreen::CreateViews() {
@@ -363,7 +397,7 @@ index c1c9b33..7a99823 100644
  		exit = new Choice(di->T("Exit"), ImageID("I_EXIT"));
  	} else {
 -		exit = new Choice(pa->T("Exit to menu"), ImageID("I_EXIT"));
-+		// PSP EMU: leaving a game goes to the XMB, which is home.
++		// SwyPSP: leaving a game goes to the XMB, which is home.
 +		exit = new Choice(g_Config.bLaunchXmbAtStartup ? "Back to XMB" : pa->T("Exit to menu"), ImageID("I_EXIT"));
  	}
  	exit->SetRoundCorners();
@@ -444,6 +478,18 @@ index 2ef1e65..0a30192 100644
  
  	bool operator == (const std::string &other) {
  		return name == other;
+diff --git a/UI/UIAtlas.cpp b/UI/UIAtlas.cpp
+index b7fbf18..2fe591c 100644
+--- a/UI/UIAtlas.cpp
++++ b/UI/UIAtlas.cpp
+@@ -85,6 +85,7 @@ static const ImageMeta g_uiImageIDs[] = {
+ 	{"I_GRID", false},
+ 	{"I_LARGE_LIST", false},
+ 	{"I_LOGO", false},
++	{"I_SWYPSP", false},
+ 	{"I_ICON", false},
+ 	{"I_ICON_GOLD", false},
+ 	{"I_FOLDER", false},
 diff --git a/android/build.gradle.kts b/android/build.gradle.kts
 index ae1a498..2006ff3 100644
 --- a/android/build.gradle.kts
@@ -467,7 +513,7 @@ index ae1a498..2006ff3 100644
  			externalNativeBuild {
  				cmake {
 diff --git a/android/res/values/strings.xml b/android/res/values/strings.xml
-index cde748f..b7034c6 100644
+index cde748f..09867ff 100644
 --- a/android/res/values/strings.xml
 +++ b/android/res/values/strings.xml
 @@ -1,7 +1,7 @@
@@ -475,7 +521,7 @@ index cde748f..b7034c6 100644
  <resources>
  
 -    <string name="app_name">PPSSPP</string>
-+    <string name="app_name">PSP EMU</string>
++    <string name="app_name">SwyPSP</string>
      <string name="shortcut_name">PPSSPP shortcut</string>
      <string name="shortcut_choose_game">Game</string>
      <string name="shortcut_choose_xmb">XMB (PSP system menu)</string>

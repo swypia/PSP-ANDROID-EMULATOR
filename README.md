@@ -1,4 +1,4 @@
-# PSP EMU
+# SwyPSP
 
 by swypia
 
@@ -10,7 +10,7 @@ Built on [PPSSPP](https://github.com/hrydgard/ppsspp) 2.0.2. Package `com.swypia
 3. From then on the app opens into the XMB.
 
 ## Get the APK
-Actions tab → **Build APK** → open the latest successful run → download **PSP-EMU-apk** and unzip it.
+Actions tab → **Build APK** → open the latest successful run → download **SwyPSP-apk** and unzip it.
 
 ## Firmware
 No Sony firmware or games are included.

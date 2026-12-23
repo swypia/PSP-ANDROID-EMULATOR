@@ -1,4 +1,4 @@
-"""Swap the engine's name for PSP EMU in on-screen text. Run from the PPSSPP source root.
+"""Swap the engine's name for SwyPSP in on-screen text. Run from the PPSSPP source root.
 Copyright headers, licence files and the About & licences page are left alone."""
 import glob, re
 
@@ -12,7 +12,7 @@ def rewrite(path, fix):
         open(path, 'w', encoding='utf-8', newline='').write(new)
 
 def name(text):
-    return NAME.sub('PSP EMU', text.replace('PPSSPP regular/Gold', 'app installs'))
+    return NAME.sub('SwyPSP', text.replace('PPSSPP regular/Gold', 'app installs'))
 
 def lang(line):
     return name(line) if '=' in line and not line.startswith('#') else line
@@ -29,4 +29,4 @@ for p in glob.glob('UI/**/*.cpp', recursive=True):
         rewrite(p, code)
 for p in glob.glob('android/src/**/*.java', recursive=True):
     rewrite(p, code)
-rewrite('android/res/values/strings.xml', lambda l: NAME.sub('PSP EMU', l))
+rewrite('android/res/values/strings.xml', lambda l: NAME.sub('SwyPSP', l))
