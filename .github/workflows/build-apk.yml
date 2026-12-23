@@ -46,6 +46,7 @@ jobs:
           # Our changes and icons on top of PPSSPP
           git apply --verbose _psp/patches/psp-emu.patch
           cp -r _psp/overlay/. .
+          python3 _psp/patches/brand.py
           rm -rf _psp
           # The version number comes from the git tag
           git tag -f "$PPSSPP_TAG"

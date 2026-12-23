@@ -1,5 +1,7 @@
 # PSP EMU
 
+by swypia
+
 Built on [PPSSPP](https://github.com/hrydgard/ppsspp) 2.0.2. Package `com.swypia.psp`. Opens straight into the XMB, with the menu button at the top centre.
 
 ## First launch

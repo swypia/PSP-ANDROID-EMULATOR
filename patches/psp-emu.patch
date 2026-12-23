@@ -43,7 +43,7 @@ index bdc9011..f02b13d 100644
  		case BackgroundAnimation::MOVING_BACKGROUND:
  			g_Animation.reset(new MovingBackground());
 diff --git a/UI/FirmwareScreen.cpp b/UI/FirmwareScreen.cpp
-index 6480bee..dd20f21 100644
+index 6480bee..b190fa6 100644
 --- a/UI/FirmwareScreen.cpp
 +++ b/UI/FirmwareScreen.cpp
 @@ -113,6 +113,17 @@ void FirmwareScreen::CreateContentViews(UI::ViewGroup *parent) {
@@ -78,6 +78,19 @@ index 6480bee..dd20f21 100644
  	if (System_GetPropertyBool(SYSPROP_HAS_FILE_BROWSER)) {
  		Choice *install = actions->Add(new Choice(iz->T("Install PSP firmware update"), ImageID("I_FOLDER_UPLOAD")));
  		install->OnClick.Add([this](UI::EventParams &) {
+@@ -227,12 +245,6 @@ void FirmwareScreen::CreateSettingsViews(UI::ViewGroup *parent, bool inPopup) {
+ 
+ 	auto di = GetI18NCategory(I18NCat::DIALOG);
+ 
+-	Choice *moreInfo = groups->Add(new ChoiceGroup())->Add(new Choice(di->T("More info")));
+-	moreInfo->OnClick.Add([](UI::EventParams &) {
+-		System_LaunchUrl(LaunchUrlType::BROWSER_URL, "https://www.ppsspp.org/docs/getting-started/how-to-run-the-xmb/");
+-	});
+-	moreInfo->SetIconRight(ImageID("I_LINK_OUT"));
+-
+ 	if (gameRunning) {
+ 		groups->Add(new NoticeView(NoticeLevel::INFO,
+ 			sy->T("FirmwareNeedsNoGame", "Stop the game to change the installed firmware"), ""));
 diff --git a/UI/GamepadEmu.cpp b/UI/GamepadEmu.cpp
 index 7ebba37..f05386e 100644
 --- a/UI/GamepadEmu.cpp
@@ -94,7 +107,7 @@ index 7ebba37..f05386e 100644
  	initTouchPos(&config->touchPauseKey, Pause_button_center_X, Pause_button_center_Y, 0.8f);
  
 diff --git a/UI/MainScreen.cpp b/UI/MainScreen.cpp
-index 7ed0c2c..34ededd 100644
+index 7ed0c2c..d1623e2 100644
 --- a/UI/MainScreen.cpp
 +++ b/UI/MainScreen.cpp
 @@ -31,6 +31,7 @@
@@ -113,7 +126,79 @@ index 7ed0c2c..34ededd 100644
  #include "UI/MainScreen.h"
  #include "UI/GamePacker.h"
  #include "UI/GameScreen.h"
-@@ -764,6 +766,23 @@ void MainScreen::update() {
+@@ -329,41 +331,8 @@ class LogoView : public UI::AnchorLayout {
+ 		using namespace UI;
+ 		UI::AnchorLayout::Draw(dc);
+ 
+-		const AtlasImage *iconImg = dc.Draw()->GetAtlas()->getImage(GetIconID());
+-		const AtlasImage *logoImg = dc.Draw()->GetAtlas()->getImage(ImageID("I_LOGO"));
+-		if (!iconImg) {
+-			return;
+-		}
+-
+-		dc.Draw()->DrawImage(GetIconID(), bounds_.x, bounds_.y, 1.0f);
+-
+-		if (!logoImg || bounds_.w < iconImg->w + logoImg->w + 36) {
+-			return;
+-		}
+-
+-		dc.Draw()->DrawImage(ImageID("I_LOGO"), bounds_.x + iconImg->w + 8, bounds_.y + 4, 1.0f);
+-
+-		std::string versionString = g_Config.sVersionOverride.empty() ? PPSSPP_GIT_VERSION : g_Config.sVersionOverride;
+-		// Strip the 'v' from the displayed version, and shorten the commit hash.
+-		if (versionString.size() > 2) {
+-			if (versionString[0] == 'v' && isdigit(versionString[1])) {
+-				versionString = versionString.substr(1);
+-			}
+-			if (CountChar(versionString, '-') == 2) {
+-				// Shorten the commit hash.
+-				size_t cutPos = versionString.find_last_of('-') + 8;
+-				versionString = versionString.substr(0, std::min(cutPos, versionString.size()));
+-			}
+-		}
+-		dc.Flush();
+-
+-		const bool tiny = versionString.size() > 10;
+-
+-		const FontStyle *style = GetTextStyle(dc, tiny ? TextSize::Tiny : TextSize::Small);
+-		dc.DrawText(*style, versionString,
+-			bounds_.x + iconImg->w + 8,
+-			bounds_.y + logoImg->h + (tiny ? 8 : 6),
+-			dc.GetTheme().infoStyle.fgColor);
++		const FontStyle *style = GetTextStyle(dc, TextSize::Small);
++		dc.DrawText(*style, "PSP EMU", bounds_.x + 8, bounds_.y + 8, dc.GetTheme().infoStyle.fgColor);
+ 	}
+ 
+ 	void GetContentDimensions(const UIContext &dc, float &w, float &h) const override {
+@@ -395,7 +364,7 @@ void MainScreen::CreateMainButtons(UI::LinearLayout *parent, bool portrait) {
+ 	using namespace UI;
+ 	auto mm = GetI18NCategory(I18NCat::MAINMENU);
+ 	auto di = GetI18NCategory(I18NCat::DIALOG);
+-	const bool showGold = System_GetPropertyInt(SYSPROP_DEVICE_TYPE) != DEVICE_TYPE_VR;
++	const bool showGold = false;  // PSP EMU
+ 	// Previously we hid the gold button when you already had gold, by setting showGold to this:
+ 	// !System_GetPropertyBool(SYSPROP_APP_GOLD) && (System_GetPropertyInt(SYSPROP_DEVICE_TYPE) != DEVICE_TYPE_VR);
+ 
+@@ -429,8 +398,7 @@ void MainScreen::CreateMainButtons(UI::LinearLayout *parent, bool portrait) {
+ 			mainButtons->Add(new Choice(mm->T("Load", "Load...")))->OnClick.Handle(this, &MainScreen::OnLoadFile);
+ 		}
+ 		mainButtons->Add(new Choice(mm->T("Game Settings", "Settings")))->OnClick.Handle(this, &MainScreen::OnGameSettings);
+-		mainButtons->Add(new Choice(mm->T("About PPSSPP")))->OnClick.Handle(this, &MainScreen::OnCredits);
+-		mainButtons->Add(new Choice(mm->T("www.ppsspp.org")))->OnClick.Handle(this, &MainScreen::OnPPSSPPOrg);
++		mainButtons->Add(new Choice("About & licences"))->OnClick.Handle(this, &MainScreen::OnCredits);
+ 
+ 		if (showGold) {
+ 			Choice *gold = mainButtons->Add(new Choice(System_GetPropertyBool(SYSPROP_APP_GOLD) ? std::string_view("PPSSPP Gold") : mm->T("Buy PPSSPP Gold")));
+@@ -659,7 +627,7 @@ void MainScreen::CreateViews() {
+ 		return bar;
+ 	};
+ 
+-	if (!g_Config.sUpgradeMessage.empty()) {
++	if (false) {  // PSP EMU: no upstream update notices
+ 		auto di = GetI18NCategory(I18NCat::DIALOG);
+ 		std::string upgradeMessage(di->T("New version of PPSSPP available"));
+ 		// The version only really fits in the horizontal layout.
+@@ -764,6 +732,23 @@ void MainScreen::update() {
  	UIScreen::update();
  	UpdateUIState(UISTATE_MENU);
  
@@ -137,6 +222,138 @@ index 7ed0c2c..34ededd 100644
  #ifdef DARWIN_CLOUD_DOWNLOADS
  	if (!g_cloudLaunchPath.empty()) {
  		std::string error;
+diff --git a/UI/MemStickScreen.cpp b/UI/MemStickScreen.cpp
+index 4a6ed49..dde0404 100644
+--- a/UI/MemStickScreen.cpp
++++ b/UI/MemStickScreen.cpp
+@@ -317,7 +317,7 @@ void MemStickScreen::CreateSettingsViews(UI::ViewGroup *parent, bool inPopup) {
+ 	confirmGroup->Add(new UI::Choice(confirmButtonText, confirmButtonImage))->OnClick.Handle<MemStickScreen>(this, &MemStickScreen::OnConfirmClick);
+ 
+ 	// The top bar has the back button.
+-	if (System_GetPropertyInt(SYSPROP_DEVICE_TYPE) != DEVICE_TYPE_TV) {
++	if (false) {
+ 		ChoiceGroup *helpGroup = groups->Add(new ChoiceGroup());
+ 		helpGroup->Add(new UI::Choice(ms->T("WhatsThis", "What's this?"), ImageID("I_LINK_OUT_QUESTION")))->OnClick.Handle<MemStickScreen>(this, &MemStickScreen::OnHelp);
+ 	}
+diff --git a/UI/MiscScreens.cpp b/UI/MiscScreens.cpp
+index b888304..56ed3f9 100644
+--- a/UI/MiscScreens.cpp
++++ b/UI/MiscScreens.cpp
+@@ -504,21 +504,12 @@ void LogoScreen::DrawForeground(UIContext &dc) {
+ 
+ 	const float startY = bounds.centerY() - 70;
+ 
+-	// Manually formatting UTF-8 is fun.  \xXX doesn't work everywhere.
+-	snprintf(temp, sizeof(temp), "%s Henrik Rydg%c%crd", cr->T_cstr("created", "Created by"), 0xC3, 0xA5);
+-	if (System_GetPropertyBool(SYSPROP_APP_GOLD)) {
+-		UI::DrawIconShine(dc, Bounds::FromCenter(bounds.centerX() - 125, startY, 60.0f), 0.7f, true);
+-		dc.Draw()->DrawImage(ImageID("I_ICON_GOLD"), bounds.centerX() - 125, startY, 1.2f, 0xFFFFFFFF, ALIGN_CENTER);
+-	} else {
+-		dc.Draw()->DrawImage(ImageID("I_ICON"), bounds.centerX() - 125, startY, 1.2f, 0xFFFFFFFF, ALIGN_CENTER);
+-	}
+-	dc.Draw()->DrawImage(ImageID("I_LOGO"), bounds.centerX() + 45, startY, 1.5f, 0xFFFFFFFF, ALIGN_CENTER);
+-	//dc.Draw()->DrawTextShadow(UBUNTU48, "PPSSPP", bounds.w / 2, bounds.h / 2 - 30, textColor, ALIGN_CENTER);
++	const float startY = bounds.centerY() - 40;
++	dc.SetFontScale(2.0f, 2.0f);
++	dc.DrawText(dc.GetTheme().uiFont, "PSP EMU", bounds.centerX(), startY, textColor, ALIGN_CENTER);
+ 	dc.SetFontScale(1.0f, 1.0f);
+-	dc.DrawText(dc.GetTheme().uiFont, temp, bounds.centerX(), startY + 70, textColor, ALIGN_CENTER);
+-	dc.DrawText(dc.GetTheme().uiFont, cr->T_cstr("license", "Free Software under GPL 2.0+"), bounds.centerX(), startY + 110, textColor, ALIGN_CENTER);
+-
+-	dc.DrawText(dc.GetTheme().uiFont, "www.ppsspp.org", bounds.centerX(), startY + 160, textColor, ALIGN_CENTER);
++	dc.DrawText(dc.GetTheme().uiFont, "by swypia", bounds.centerX(), startY + 70, textColor, ALIGN_CENTER);
++	(void)temp;
+ 
+ #if !PPSSPP_PLATFORM(UWP) || defined(_DEBUG)
+ 	// Draw the graphics API, except on UWP where it's always D3D11
+@@ -564,7 +555,7 @@ class CreditsScroller : public UI::View {
+ 
+ std::string_view CreditsScreen::GetTitle() const {
+ 	auto mm = GetI18NCategory(I18NCat::MAINMENU);
+-	return mm->T("About PPSSPP");
++	return "About & licences";
+ }
+ 
+ void CreditsScreen::CreateDialogViews(UI::ViewGroup *parent) {
+@@ -611,46 +602,6 @@ void CreditsScreen::CreateDialogViews(UI::ViewGroup *parent) {
+ 		right->GetLayoutParams()->width = columnWidth;
+ 	}
+ 
+-	int rightYOffset = 0;
+-	if (!System_GetPropertyBool(SYSPROP_APP_GOLD)) {
+-		ScreenManager *sm = screenManager();
+-		Choice *gold = new Choice(mm->T("Buy PPSSPP Gold"));
+-		gold->SetIconRight(ImageID("I_ICON_GOLD"), 0.5f);
+-		gold->SetImageScale(0.6f);  // for the left-icon in case of vertical.
+-		gold->SetShine(true);
+-		gold->SetHighlighted(true);
+-
+-		left->Add(new ChoiceGroup())->Add(gold)->OnClick.Add([sm](UI::EventParams) {
+-			LaunchBuyGold(sm);
+-		});
+-		rightYOffset = 74;
+-	}
+-
+-	ChoiceGroup *social = right->Add(new ChoiceGroup());
+-	social->Add(new Choice(cr->T("PPSSPP Forums"), ImageID("I_LINK_OUT")))->OnClick.Add([](UI::EventParams &e) {
+-		System_LaunchUrl(LaunchUrlType::BROWSER_URL, "https://forums.ppsspp.org");
+-	});
+-	social->Add(new Choice(cr->T("Discord"), ImageID("I_LOGO_DISCORD")))->OnClick.Add([](UI::EventParams &e) {
+-		System_LaunchUrl(LaunchUrlType::BROWSER_URL, "https://discord.gg/5NJB6dD");
+-	});
+-	social->Add(new Choice(cr->T("@PPSSPP_emu"), ImageID("I_LOGO_X")))->OnClick.Add([](UI::EventParams &e) {
+-		System_LaunchUrl(LaunchUrlType::BROWSER_URL, "https://x.com/PPSSPP_emu");
+-	});
+-
+-	ChoiceGroup *site = left->Add(new ChoiceGroup());
+-	site->Add(new Choice("www.ppsspp.org", ImageID("I_LINK_OUT")))->OnClick.Add([](UI::EventParams &e) {
+-		System_LaunchUrl(LaunchUrlType::BROWSER_URL, "https://www.ppsspp.org");
+-	});
+-	site->Add(new Choice(cr->T("Privacy Policy"), ImageID("I_LINK_OUT")))->OnClick.Add([](UI::EventParams &e) {
+-		System_LaunchUrl(LaunchUrlType::BROWSER_URL, "https://www.ppsspp.org/privacy/");
+-	});
+-	
+-	if (System_GetPropertyBool(SYSPROP_SUPPORTS_SHARE_TEXT)) {
+-		site->Add(new Choice(cr->T("Share PPSSPP"), ImageID("I_SHARE")))->OnClick.Add([](UI::EventParams &e) {
+-			auto cr = GetI18NCategory(I18NCat::PSPCREDITS);
+-			System_ShareText(cr->T("CheckOutPPSSPP", "Check out PPSSPP, the awesome PSP emulator: https://www.ppsspp.org/"));
+-		});
+-	}
+ }
+ 
+ void CreditsScreen::update() {
+@@ -684,7 +635,17 @@ void CreditsScroller::Draw(UIContext &dc) {
+ 	specialthankssolarmystic += ')';
+ 
+ 	std::string_view credits[] = {
+-		System_GetPropertyBool(SYSPROP_APP_GOLD) ? "PPSSPP Gold" : "PPSSPP",
++		"PSP EMU",
++		"by swypia",
++		"",
++		"",
++		"Open-source licences",
++		"Built on PPSSPP, (c) PPSSPP Project",
++		"Free software under GPL 2.0 or later",
++		"Source: github.com/swypia/PSP-ANDROID-EMULATOR",
++		"",
++		"",
++		"PPSSPP",
+ 		"",
+ 		cr->T("title", "A fast and portable PSP emulator"),
+ 		"",
+diff --git a/UI/MiscViews.cpp b/UI/MiscViews.cpp
+index b7a8dbf..f2351d3 100644
+--- a/UI/MiscViews.cpp
++++ b/UI/MiscViews.cpp
+@@ -169,7 +169,7 @@ PaneTitleBar::PaneTitleBar(const Path &gamePath, std::string_view title, const s
+ 		Add(new SimpleGameIconView(gamePath_, new LinearLayoutParams(WRAP_CONTENT, WRAP_CONTENT)));
+ 	}
+ 
+-	if (!settingsCategory.empty()) {
++	if (false && !settingsCategory.empty()) {
+ 		std::string settingsUrl;
+ 		if (settingsCategory[0] == '/') {
+ 			settingsUrl = join("https://www.ppsspp.org", settingsCategory);
 diff --git a/UI/PauseScreen.cpp b/UI/PauseScreen.cpp
 index c1c9b33..7a99823 100644
 --- a/UI/PauseScreen.cpp
@@ -162,6 +379,19 @@ index c1c9b33..7a99823 100644
  
  	if (middleColumn) {
  		middleColumn->SetSpacing(12.0f);
+diff --git a/UI/SettingsPagesDialogScreen.cpp b/UI/SettingsPagesDialogScreen.cpp
+index bf577e0..bf3b6bc 100644
+--- a/UI/SettingsPagesDialogScreen.cpp
++++ b/UI/SettingsPagesDialogScreen.cpp
+@@ -227,7 +227,7 @@ void SettingsPagesDialogScreen::CreateNavBar(UI::ViewGroup *parent, int settings
+ 		});
+ 	}
+ 
+-	if (!helpTag.empty() && searchText_.empty()) {
++	if (false && !helpTag.empty() && searchText_.empty()) {
+ 		std::string settingsUrl = join("https://www.ppsspp.org/docs/settings/", helpTag);
+ 		Choice *helpButton = bar->Add(new Choice(ImageID("I_LINK_OUT_QUESTION"), new LinearLayoutParams(ITEM_HEIGHT, ITEM_HEIGHT, Margins(8, 0, 0, 0))));
+ 		helpButton->SetRoundCorners(RoundCorners::All);
 diff --git a/UI/Theme.cpp b/UI/Theme.cpp
 index 2ef1e65..0a30192 100644
 --- a/UI/Theme.cpp
