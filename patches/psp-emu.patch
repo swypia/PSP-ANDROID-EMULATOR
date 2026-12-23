@@ -40,6 +40,42 @@ index 390cd43..2075c6d 100644
  	saveStateSlot_ = SaveState::GetCurrentSlot();
  	g_controlMapper.AddListener(this);
  
+diff --git a/UI/FirmwareScreen.cpp b/UI/FirmwareScreen.cpp
+index 6480bee..dd20f21 100644
+--- a/UI/FirmwareScreen.cpp
++++ b/UI/FirmwareScreen.cpp
+@@ -113,6 +113,17 @@ void FirmwareScreen::CreateContentViews(UI::ViewGroup *parent) {
+ 	// The description needs no scan, so it's there while loading too.
+ 	list->Add(new HintView(sy->T("FirmwareSources", "Installing a PSP firmware can improve game compatibility, gives some games their proper fonts, and lets you run the XMB, the real PSP's main menu. PPSSPP works without one, but having one installed is highly recommended.")));
+ 
++	// PSP EMU: setup steps, shown until there's an XMB to start.
++	if (scanned_ && !info_.hasVsh) {
++		ChoiceGroup *steps = list->Add(new ChoiceGroup("How to set up the XMB"));
++		steps->Add(new HintView(
++			"1. Tap \"Download 6.61 from Sony\". Your browser saves EBOOT.PBP. If it warns about the download, choose to keep it.\n"
++			"2. Come back to PSP EMU.\n"
++			"3. Tap \"Install PSP firmware update\" and pick EBOOT.PBP from your Download folder.\n"
++			"4. When it finishes, tap \"Launch XMB\".\n"
++			"Games: put ISO or CSO files in the ISO folder inside the folder you chose."));
++	}
++
+ 	// Matters most when there's no firmware yet, since that's when a disc's updater gets installed.
+ 	ChoiceGroup *contentSettings = list->Add(new ChoiceGroup());
+ 	contentSettings->Add(new CheckBox(&g_Config.bAutoUpgradeFirmware, sy->T("Install or upgrade firmware from game discs"),
+@@ -198,6 +209,13 @@ void FirmwareScreen::CreateSettingsViews(UI::ViewGroup *parent, bool inPopup) {
+ 	});
+ 	launch->SetEnabled(!gameRunning && info_.hasVsh && FirmwareVersionSupportsVSH(info_.version));
+ 
++	// PSP EMU: the file comes from Sony's own update server, we don't ship it.
++	Choice *download = actions->Add(new Choice("Download 6.61 from Sony"));
++	download->OnClick.Add([](UI::EventParams &) {
++		System_LaunchUrl(LaunchUrlType::BROWSER_URL, "http://du01.psp.update.playstation.org/update/psp/image/us/2014_1212_6be8878f475ac5b1a499b95ab2f7d301/EBOOT.PBP");
++	});
++	download->SetIconRight(ImageID("I_LINK_OUT"));
++
+ 	if (System_GetPropertyBool(SYSPROP_HAS_FILE_BROWSER)) {
+ 		Choice *install = actions->Add(new Choice(iz->T("Install PSP firmware update"), ImageID("I_FOLDER_UPLOAD")));
+ 		install->OnClick.Add([this](UI::EventParams &) {
 diff --git a/UI/GamepadEmu.cpp b/UI/GamepadEmu.cpp
 index 7ebba37..f05386e 100644
 --- a/UI/GamepadEmu.cpp
