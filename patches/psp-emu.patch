@@ -140,6 +140,58 @@ index c1c9b33..7a99823 100644
  
  	if (middleColumn) {
  		middleColumn->SetSpacing(12.0f);
+diff --git a/UI/Theme.cpp b/UI/Theme.cpp
+index 2ef1e65..0a30192 100644
+--- a/UI/Theme.cpp
++++ b/UI/Theme.cpp
+@@ -37,32 +37,32 @@
+ struct ThemeInfo {
+ 	std::string name;
+ 
+-	uint32_t uItemStyleFg = 0xFFFFFFFF;
+-	uint32_t uItemStyleBg = 0x55000000;
++	uint32_t uItemStyleFg = 0xFFF7F4F2;
++	uint32_t uItemStyleBg = 0x0CFFFFFF;
+ 	uint32_t uItemFocusedStyleFg = 0xFFFFFFFF;
+-	uint32_t uItemFocusedStyleBg = 0xFFEDC24C;
++	uint32_t uItemFocusedStyleBg = 0x33FFFFFF;
+ 	uint32_t uItemDownStyleFg = 0xFFFFFFFF;
+-	uint32_t uItemDownStyleBg = 0xFFBD9939;
+-	uint32_t uItemDisabledStyleFg = 0x80EEEEEE;
+-	uint32_t uItemDisabledStyleBg = 0x55000000;
++	uint32_t uItemDownStyleBg = 0x4DFFFFFF;
++	uint32_t uItemDisabledStyleFg = 0x55FFFFFF;
++	uint32_t uItemDisabledStyleBg = 0x08FFFFFF;
+ 
+ 	uint32_t uHeaderStyleFg = 0xFFFFFFFF;
+ 	uint32_t uHeaderStyleBg = 0x00000000;
+-	uint32_t uInfoStyleFg = 0xFFFFFFFF;
++	uint32_t uInfoStyleFg = 0xFFF7F4F2;
+ 	uint32_t uInfoStyleBg = 0x00000000;
+-	uint32_t uPopupStyleFg = 0xFFFFFFFF;
+-	uint32_t uPopupStyleBg = 0xFF5E4D1F;
++	uint32_t uPopupStyleFg = 0xFFF7F4F2;
++	uint32_t uPopupStyleBg = 0xF5211B18;
+ 	uint32_t uPopupTitleStyleFg = 0xFFFFFFFF;
+ 	uint32_t uPopupTitleStyleBg = 0x00000000;  // default to invisible
+ 	uint32_t uTooltipStyleFg = 0xFFFFFFFF;
+-	uint32_t uTooltipStyleBg = 0xC0303030;
++	uint32_t uTooltipStyleBg = 0xD0000000;
+ 	uint32_t uCollapsibleHeaderStyleFg = 0xFFFFFFFF;
+-	uint32_t uCollapsibleHeaderStyleBg = 0x55000000;
+-	uint32_t uBackgroundColor = 0xFF754D24;
+-	uint32_t uScrollbarColor = 0x80FFFFFF;
++	uint32_t uCollapsibleHeaderStyleBg = 0x00000000;
++	uint32_t uBackgroundColor = 0xFF161210;
++	uint32_t uScrollbarColor = 0x55FFFFFF;
+ 	uint32_t uPopupSliderColor = 0xFFFFFFFF;
+-	uint32_t uPopupSliderFocusedColor = 0xFFEDC24C;
+-	float choiceRoundRadius = 12.0f;
++	uint32_t uPopupSliderFocusedColor = 0xFFFFE3CF;
++	float choiceRoundRadius = 4.0f;
+ 
+ 	bool operator == (const std::string &other) {
+ 		return name == other;
 diff --git a/android/build.gradle.kts b/android/build.gradle.kts
 index ae1a498..2006ff3 100644
 --- a/android/build.gradle.kts
@@ -175,3 +227,57 @@ index cde748f..b7034c6 100644
      <string name="shortcut_name">PPSSPP shortcut</string>
      <string name="shortcut_choose_game">Game</string>
      <string name="shortcut_choose_xmb">XMB (PSP system menu)</string>
+diff --git a/assets/themes/defaultthemes.ini b/assets/themes/defaultthemes.ini
+index 7bdc2fc..3f55629 100644
+--- a/assets/themes/defaultthemes.ini
++++ b/assets/themes/defaultthemes.ini
+@@ -1,32 +1,30 @@
+ [Default]
+ Name = "Default"
+-ItemStyleFg = "#FFFFFFFF"
+-ItemStyleBg = "#00000055"
++BackgroundColor = "#101216FF"
++ScrollbarColor = "#FFFFFF55"
++ItemStyleFg = "#F2F4F7FF"
++ItemStyleBg = "#FFFFFF0C"
+ ItemFocusedStyleFg = "#FFFFFFFF"
+-ItemFocusedStyleBg = "#4CC2EDFF"
++ItemFocusedStyleBg = "#FFFFFF33"
+ ItemDownStyleFg = "#FFFFFFFF"
+-ItemDownStyleBg = "#3999BDFF"
+-ItemDisabledStyleFg = "#EEEEEE80"
+-ItemDisabledStyleBg = "#00000055"
++ItemDownStyleBg = "#FFFFFF4D"
++ItemDisabledStyleFg = "#FFFFFF55"
++ItemDisabledStyleBg = "#FFFFFF08"
+ HeaderStyleFg = "#FFFFFFFF"
+ HeaderStyleBg = "#00000000"
+-InfoStyleFg = "#FFFFFFFF"
++CollapsibleHeaderStyleFg = "#FFFFFFFF"
++CollapsibleHeaderStyleBg = "#00000000"
++InfoStyleFg = "#F2F4F7FF"
+ InfoStyleBg = "#00000000"
+-PopupStyleFg = "#FFFFFFFF"
+-PopupStyleBg = "#1f4d5eFF"
++TooltipStyleFg = "#FFFFFFFF"
++TooltipStyleBg = "#000000D0"
++PopupStyleFg = "#F2F4F7FF"
++PopupStyleBg = "#181B21F5"
+ PopupTitleStyleFg = "#FFFFFFFF"
+ PopupTitleStyleBg = "#00000000"
+-CollapsibleHeaderStyleFg = "#FFFFFFFF"
+-CollapsibleHeaderStyleBg = "#00000055"
+-TooltipStyleFg = "#FFFFFFFF"
+-TooltipStyleBg = "#303030C0"
+-BackgroundColor = "#244D75FF"
+-ScrollbarColor = "#FFFFFF80"
+ PopupSliderColor = "#FFFFFFFF"
+-PopupSliderFocusedColor = "#4CC2EDFF"
+-
+-# Colors are either in the format "#RGBA" or 0xABGR (e.g. green is "#00FF00FF" or 0xFF00FF00)
+-# Unprovided entry will use the default value
++PopupSliderFocusedColor = "#CFE3FFFF"
++ChoiceRoundRadius = 4.0
+ 
+ [Dark]
+ Name = "Dark"
