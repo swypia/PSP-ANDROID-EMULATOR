@@ -1,5 +1,5 @@
 diff --git a/Core/Config.cpp b/Core/Config.cpp
-index 39bb5fd..fbcc420 100644
+index 39bb5fd..6c3d22f 100644
 --- a/Core/Config.cpp
 +++ b/Core/Config.cpp
 @@ -466,7 +466,7 @@ static constexpr ConfigSetting generalSettings[] = {
@@ -11,8 +11,12 @@ index 39bb5fd..fbcc420 100644
  		.Label(I18NCat::SYSTEM, "Launch XMB at startup"),
  	ConfigSetting("CSOPreset", SETTING(g_Config, iCSOPreset), 0, CfgFlag::DEFAULT),
  	ConfigSetting("PackKeepOriginal", SETTING(g_Config, bPackKeepOriginal), false, CfgFlag::DEFAULT),
-@@ -490,7 +490,7 @@ static constexpr ConfigSetting generalSettings[] = {
- 	ConfigSetting("ScreenRotation", SETTING(g_Config, iScreenRotation), ROTATION_AUTO, CfgFlag::DEFAULT),
+@@ -487,10 +487,10 @@ static constexpr ConfigSetting generalSettings[] = {
+ 		.Label(I18NCat::SYSTEM, "Ask for exit confirmation after seconds").Range(0, 1200).Units("seconds").ZeroLabel("Off"),
+ 
+ #if PPSSPP_PLATFORM(ANDROID) || PPSSPP_PLATFORM(IOS)
+-	ConfigSetting("ScreenRotation", SETTING(g_Config, iScreenRotation), ROTATION_AUTO, CfgFlag::DEFAULT),
++	ConfigSetting("ScreenRotation", SETTING(g_Config, iScreenRotation), ROTATION_LOCKED_HORIZONTAL, CfgFlag::DEFAULT),
  #endif
  
 -	ConfigSetting("BackgroundAnimation", SETTING(g_Config, iBackgroundAnimation), (int)BackgroundAnimation::WAVE, CfgFlag::DEFAULT)
@@ -268,7 +272,7 @@ index 4a6ed49..dde0404 100644
  		helpGroup->Add(new UI::Choice(ms->T("WhatsThis", "What's this?"), ImageID("I_LINK_OUT_QUESTION")))->OnClick.Handle<MemStickScreen>(this, &MemStickScreen::OnHelp);
  	}
 diff --git a/UI/MiscScreens.cpp b/UI/MiscScreens.cpp
-index b888304..36466f4 100644
+index b888304..09fc31b 100644
 --- a/UI/MiscScreens.cpp
 +++ b/UI/MiscScreens.cpp
 @@ -502,23 +502,15 @@ void LogoScreen::DrawForeground(UIContext &dc) {
