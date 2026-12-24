@@ -5,7 +5,7 @@ by swypia
 Built on [PPSSPP](https://github.com/hrydgard/ppsspp) 2.0.2. Package `com.swypia.psp`. Opens straight into the XMB, with the menu button at the top centre.
 
 ## First launch
-1. Choose a folder and allow access. Put games (ISO/CSO) in its `ISO` subfolder.
+1. Choose a folder and allow access. Put games (ISO/CSO) in its `PSP/GAME` subfolder.
 2. Install the official 6.61 update on the firmware screen.
 3. From then on the app opens into the XMB.
 
