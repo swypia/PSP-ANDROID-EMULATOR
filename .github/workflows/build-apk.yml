@@ -4,10 +4,10 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['.github/workflows/build-apk.yml', 'patches/**', 'overlay/**', 'VERSION']
+    paths: ['.github/workflows/build-apk.yml', 'patches/**', 'overlay/**', 'VERSION', 'RELEASE_NOTES.md']
 
 permissions:
-  contents: read
+  contents: write  # to publish the release
 
 concurrency:
   group: build-apk-${{ github.ref }}
@@ -49,6 +49,8 @@ jobs:
           python3 _psp/patches/brand.py
           # Our own version number, from the VERSION file
           VERSION=$(tr -d '[:space:]' < _psp/VERSION)
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+          cp _psp/RELEASE_NOTES.md "$RUNNER_TEMP/notes.md"
           rm -rf _psp
           sed -i "s/versionName = gitVersionName/versionName = \"$VERSION\"/; s/versionCode = gitVersionCode\$/versionCode = gitVersionCode + $GITHUB_RUN_NUMBER/" android/build.gradle.kts
           sed -i "s/string(STRIP \${GIT_VERSION} GIT_VERSION)/&\n\tset(GIT_VERSION \"v$VERSION\")/" git-version.cmake
@@ -56,15 +58,39 @@ jobs:
           grep -q "set(GIT_VERSION \"v$VERSION\")" git-version.cmake
           # Keeps Android's internal build number above earlier builds
           git tag -f "$PPSSPP_TAG"
-          # Phones only: skip the x86_64 build to save time
-          sed -i 's/"armeabi-v7a", "arm64-v8a", "x86_64"/"armeabi-v7a", "arm64-v8a"/' android/build.gradle.kts
 
       - name: Build
-        run: ./gradlew assembleNormalOptimized --stacktrace
+        run: |
+          mkdir -p "$RUNNER_TEMP/out"
+          build() {
+            ./gradlew assembleNormalOptimized -PswyAbis="$1" --stacktrace
+            apk="$RUNNER_TEMP/out/SwyPSP-v$VERSION-$2.apk"
+            cp android/build/outputs/apk/normal/optimized/*.apk "$apk"
+            # Each file must hold exactly the phone types it claims to
+            found=$(unzip -Z1 "$apk" 'lib/*' | cut -d/ -f2 | sort -u | paste -sd,)
+            echo "$2: $found"
+            [ "$found" = "$(echo "$1" | tr , '\n' | sort | paste -sd,)" ]
+          }
+          build armeabi-v7a,arm64-v8a universal
+          build arm64-v8a arm64
+          build armeabi-v7a arm32
+          ls -l "$RUNNER_TEMP/out"
 
       - name: Upload APK
         uses: actions/upload-artifact@v7
         with:
           name: SwyPSP-apk
-          path: android/build/outputs/apk/normal/optimized/*.apk
+          path: ${{ runner.temp }}/out/*.apk
           if-no-files-found: error
+
+      # One release per version: change VERSION to publish the next one
+      - name: Publish release
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view "v$VERSION" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "v$VERSION is already released; leaving it as it is"
+          else
+            gh release create "v$VERSION" "$RUNNER_TEMP"/out/*.apk --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "SwyPSP v$VERSION by swypia" --notes-file "$RUNNER_TEMP/notes.md"
+          fi

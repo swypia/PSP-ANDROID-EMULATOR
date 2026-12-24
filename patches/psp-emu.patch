@@ -1,5 +1,5 @@
 diff --git a/Core/Config.cpp b/Core/Config.cpp
-index 39bb5fd..6c3d22f 100644
+index 39bb5fd..62fd7fb 100644
 --- a/Core/Config.cpp
 +++ b/Core/Config.cpp
 @@ -466,7 +466,7 @@ static constexpr ConfigSetting generalSettings[] = {
@@ -24,6 +24,24 @@ index 39bb5fd..6c3d22f 100644
  		.Label(I18NCat::SYSTEM, "UI background animation").Choices(backgroundAnimationNames),
  	ConfigSetting("TransparentBackground", SETTING(g_Config, bTransparentBackground), true, CfgFlag::DEFAULT)
  		.Label(I18NCat::SYSTEM, "Transparent UI background"),
+@@ -814,7 +814,7 @@ static std::string DefaultInfrastructureUsername() {
+ 	// If the user has already picked a Nickname that satisfies the rules and is not "PPSSPP",
+ 	// let's use that.
+ 	// NOTE: This type of dependency means that network settings must be AFTER system settings in sections[].
+-	if (g_Config.sNickName != "PPSSPP" &&
++	if (g_Config.sNickName != "SwyPSP" &&
+ 		!g_Config.sNickName.empty() &&
+ 		g_Config.sNickName == SanitizeString(g_Config.sNickName, StringRestriction::AlphaNumDashUnderscore, 3, 16)) {
+ 		return g_Config.sNickName;
+@@ -1539,7 +1539,7 @@ static constexpr ConfigSetting systemParamSettings[] = {
+ 		.Label(I18NCat::SYSTEM, "PSP Model").Choices(pSPModelNames),
+ 	ConfigSetting("PSPFirmwareVersion", SETTING(g_Config, iFirmwareVersion), PSP_DEFAULT_FIRMWARE, CfgFlag::PER_GAME | CfgFlag::REPORT),
+ 	ConfigSetting("SceRegCategoryVersion", SETTING(g_Config, iSceRegCategoryVersion), 1, CfgFlag::DEFAULT),
+-	ConfigSetting("NickName", SETTING(g_Config, sNickName), "PPSSPP", CfgFlag::PER_GAME),
++	ConfigSetting("NickName", SETTING(g_Config, sNickName), "SwyPSP", CfgFlag::PER_GAME),
+ 	ConfigSetting("MacAddress", SETTING(g_Config, sMACAddress), "", CfgFlag::PER_GAME),
+ 	ConfigSetting("GameLanguage", SETTING(g_Config, iLanguage), -1, CfgFlag::PER_GAME | CfgFlag::REPORT)
+ 		.Label(I18NCat::PSPSETTINGS, "Game language").Choices(gameLanguageNames, -1),
 @@ -1561,7 +1561,7 @@ static constexpr ConfigSetting systemParamSettings[] = {
  	ConfigSetting("WlanPowerSave", SETTING(g_Config, bWlanPowerSave), (bool) PSP_SYSTEMPARAM_WLAN_POWERSAVE_OFF, CfgFlag::PER_GAME),
  	ConfigSetting("EncryptSave", SETTING(g_Config, bEncryptSave), true, CfgFlag::PER_GAME | CfgFlag::REPORT),
@@ -70,10 +88,59 @@ index bdc9011..ec67e26 100644
  		case BackgroundAnimation::MOVING_BACKGROUND:
  			g_Animation.reset(new MovingBackground());
 diff --git a/UI/FirmwareScreen.cpp b/UI/FirmwareScreen.cpp
-index 6480bee..5e2f065 100644
+index 6480bee..5164a68 100644
 --- a/UI/FirmwareScreen.cpp
 +++ b/UI/FirmwareScreen.cpp
-@@ -113,6 +113,17 @@ void FirmwareScreen::CreateContentViews(UI::ViewGroup *parent) {
+@@ -18,6 +18,8 @@
+ #include "Common/Data/Text/I18n.h"
+ #include "Common/System/OSD.h"
+ #include "Common/Data/Text/Parsers.h"
++#include "Common/File/FileUtil.h"
++#include "Common/System/OSD.h"
+ #include "Common/Log.h"
+ #include "Common/StringUtils.h"
+ #include "Common/System/Request.h"
+@@ -40,6 +42,27 @@
+ #include "UI/InstallUpdateScreen.h"
+ #include "UI/MiscViews.h"
+ 
++// SwyPSP: kept outside the screen, so leaving and coming back doesn't lose the download or start a second one.
++static std::shared_ptr<http::Request> g_updaterDownload;
++
++// The same bar the installer uses. It reads the download itself, so no screen has to hold on to it.
++class UpdaterDownloadBar : public UI::ProgressBar {
++public:
++	UpdaterDownloadBar() {
++		Refresh();
++	}
++	void Update() override {
++		Refresh();
++	}
++private:
++	void Refresh() {
++		SetVisibility(g_updaterDownload ? UI::V_VISIBLE : UI::V_GONE);
++		if (g_updaterDownload) {
++			SetProgress(g_updaterDownload->Progress());
++		}
++	}
++};
++
+ std::string_view FirmwareScreen::GetTitle() const {
+ 	auto sy = GetI18NCategory(I18NCat::SYSTEM);
+ 	return sy->T("PSP firmware (XMB)");
+@@ -75,6 +98,11 @@ void FirmwareScreen::StartScan(bool eraseFirst) {
+ 
+ void FirmwareScreen::update() {
+ 	UITwoPaneBaseDialogScreen::update();
++	if (g_updaterDownload) {
++		if (g_updaterDownload->Done()) {
++			OpenDownloadedUpdater();
++		}
++	}
+ 	if (!scan_ || !scan_->done) {
+ 		return;
+ 	}
+@@ -113,6 +141,16 @@ void FirmwareScreen::CreateContentViews(UI::ViewGroup *parent) {
  	// The description needs no scan, so it's there while loading too.
  	list->Add(new HintView(sy->T("FirmwareSources", "Installing a PSP firmware can improve game compatibility, gives some games their proper fonts, and lets you run the XMB, the real PSP's main menu. PPSSPP works without one, but having one installed is highly recommended.")));
  
@@ -81,17 +148,16 @@ index 6480bee..5e2f065 100644
 +	if (scanned_ && !info_.hasVsh) {
 +		ChoiceGroup *steps = list->Add(new ChoiceGroup("How to set up the XMB"));
 +		steps->Add(new HintView(
-+			"1. Tap \"Download 6.61 from Sony\". Your browser saves EBOOT.PBP. If it warns about the download, choose to keep it.\n"
-+			"2. Come back to SwyPSP.\n"
-+			"3. Tap \"Install PSP firmware update\" and pick EBOOT.PBP from your Download folder.\n"
-+			"4. When it finishes, tap \"Launch XMB\".\n"
++			"1. Tap \"Download and install 6.61\" and wait for the bar to fill.\n"
++			"2. Tap \"Install\" on the screen that opens.\n"
++			"3. When it finishes, tap \"Launch XMB\".\n"
 +			"Games: put ISO or CSO files in PSP/GAME inside the folder you chose."));
 +	}
 +
  	// Matters most when there's no firmware yet, since that's when a disc's updater gets installed.
  	ChoiceGroup *contentSettings = list->Add(new ChoiceGroup());
  	contentSettings->Add(new CheckBox(&g_Config.bAutoUpgradeFirmware, sy->T("Install or upgrade firmware from game discs"),
-@@ -120,7 +131,7 @@ void FirmwareScreen::CreateContentViews(UI::ViewGroup *parent) {
+@@ -120,7 +158,7 @@ void FirmwareScreen::CreateContentViews(UI::ViewGroup *parent) {
  
  	if (info_.hasVsh) {
  		// XmbDiscImageSource
@@ -100,21 +166,23 @@ index 6480bee..5e2f065 100644
  		contentSettings->Add(new PopupMultiChoice(&g_Config.iXmbDiscImageSource, sy->T("Show ISOs in the XMB from"), discImageSources, 0, ARRAY_SIZE(discImageSources), I18NCat::SYSTEM, screenManager()));
  		contentSettings->Add(new CheckBox(&g_Config.bLaunchXmbAtStartup, sy->T("Launch XMB at startup"),
  			sy->T("LaunchXmbAtStartupDesc", "Start in the XMB instead of the game browser, unless PPSSPP was started with a game.")));
-@@ -198,6 +209,13 @@ void FirmwareScreen::CreateSettingsViews(UI::ViewGroup *parent, bool inPopup) {
+@@ -198,6 +236,15 @@ void FirmwareScreen::CreateSettingsViews(UI::ViewGroup *parent, bool inPopup) {
  	});
  	launch->SetEnabled(!gameRunning && info_.hasVsh && FirmwareVersionSupportsVSH(info_.version));
  
 +	// SwyPSP: the file comes from Sony's own update server, we don't ship it.
-+	Choice *download = actions->Add(new Choice("Download 6.61 from Sony"));
-+	download->OnClick.Add([](UI::EventParams &) {
-+		System_LaunchUrl(LaunchUrlType::BROWSER_URL, "http://du01.psp.update.playstation.org/update/psp/image/us/2014_1212_6be8878f475ac5b1a499b95ab2f7d301/EBOOT.PBP");
++	Choice *download = actions->Add(new Choice("Download and install 6.61"));
++	download->OnClick.Add([this](UI::EventParams &) {
++		DownloadUpdater();
 +	});
-+	download->SetIconRight(ImageID("I_LINK_OUT"));
++	download->SetEnabled(!gameRunning && !g_updaterDownload);
++	// The same bar the installer uses, right under the button.
++	actions->Add(new UpdaterDownloadBar());
 +
  	if (System_GetPropertyBool(SYSPROP_HAS_FILE_BROWSER)) {
  		Choice *install = actions->Add(new Choice(iz->T("Install PSP firmware update"), ImageID("I_FOLDER_UPLOAD")));
  		install->OnClick.Add([this](UI::EventParams &) {
-@@ -227,12 +245,6 @@ void FirmwareScreen::CreateSettingsViews(UI::ViewGroup *parent, bool inPopup) {
+@@ -227,12 +274,6 @@ void FirmwareScreen::CreateSettingsViews(UI::ViewGroup *parent, bool inPopup) {
  
  	auto di = GetI18NCategory(I18NCat::DIALOG);
  
@@ -127,6 +195,74 @@ index 6480bee..5e2f065 100644
  	if (gameRunning) {
  		groups->Add(new NoticeView(NoticeLevel::INFO,
  			sy->T("FirmwareNeedsNoGame", "Stop the game to change the installed firmware"), ""));
+@@ -254,13 +295,40 @@ void FirmwareScreen::BrowseForUpdater() {
+ 	auto iz = GetI18NCategory(I18NCat::INSTALLZIP);
+ 	System_BrowseForFile(GetRequesterToken(), iz->T("Install PSP firmware update"), BrowseFileType::BOOTABLE,
+ 		[this](std::string_view value, int) {
+-		const Path path(value);
+-		std::shared_ptr<GameInfo> info = g_gameInfoCache->GetInfo(nullptr, path, GameInfoFlags::PARAM_SFO, nullptr, GameInfoFlags::EMPTY, TaskPriority::HIGH);
+-		info->WaitUntilReady(GameInfoFlags::PARAM_SFO);
+-		screenManager()->push(new InstallUpdateScreen(path, info->GetTitle()));
++		InstallFrom(Path(value));
+ 	});
+ }
+ 
++void FirmwareScreen::InstallFrom(const Path &path) {
++	std::shared_ptr<GameInfo> info = g_gameInfoCache->GetInfo(nullptr, path, GameInfoFlags::PARAM_SFO, nullptr, GameInfoFlags::EMPTY, TaskPriority::HIGH);
++	info->WaitUntilReady(GameInfoFlags::PARAM_SFO);
++	screenManager()->push(new InstallUpdateScreen(path, info->GetTitle()));
++}
++
++void FirmwareScreen::DownloadUpdater() {
++	if (g_updaterDownload) {
++		return;  // Already on its way.
++	}
++	const Path folder = GetSysDirectory(DIRECTORY_APP_CACHE);
++	File::CreateFullPath(folder);
++	g_updaterDownload = g_DownloadManager.StartDownload("http://du01.psp.update.playstation.org/update/psp/image/us/2014_1212_6be8878f475ac5b1a499b95ab2f7d301/EBOOT.PBP",
++		folder / "EBOOT.PBP", http::RequestFlags::Default, nullptr, "PSP 6.61 update");
++	RecreateViews();
++}
++
++void FirmwareScreen::OpenDownloadedUpdater() {
++	std::shared_ptr<http::Request> request = std::move(g_updaterDownload);
++	g_updaterDownload.reset();
++	RecreateViews();
++	const Path file = request->OutFile();
++	// The real updater is about 30 MB, so anything tiny is an error page or a cut-off download.
++	if (request->Failed() || request->ResultCode() != 200 || File::GetFileSize(file) < 1024 * 1024) {
++		g_OSD.Show(OSDType::MESSAGE_ERROR, "Download failed. Check your internet connection and try again.", 6.0f);
++		return;
++	}
++	InstallFrom(file);
++}
++
+ void FirmwareScreen::AskToErase() {
+ 	auto sy = GetI18NCategory(I18NCat::SYSTEM);
+ 	auto di = GetI18NCategory(I18NCat::DIALOG);
+diff --git a/UI/FirmwareScreen.h b/UI/FirmwareScreen.h
+index e37e39d..c93a52f 100644
+--- a/UI/FirmwareScreen.h
++++ b/UI/FirmwareScreen.h
+@@ -22,6 +22,7 @@
+ #include <string>
+ 
+ #include "Common/File/Path.h"
++#include "Common/Net/HTTPRequest.h"
+ #include "Common/UI/UIScreen.h"
+ #include "Common/UI/ViewGroup.h"
+ 
+@@ -50,6 +51,10 @@ class FirmwareScreen : public UITwoPaneBaseDialogScreen {
+ 
+ private:
+ 	void LaunchVSH();
++	// SwyPSP: fetch the 6.61 updater from Sony and hand it to the installer.
++	void DownloadUpdater();
++	void OpenDownloadedUpdater();
++	void InstallFrom(const Path &path);
+ 	void BrowseForUpdater();
+ 	void AskToErase();
+ 	// Scans (and first erases, if asked) on a worker thread, since the NAND can be on slow storage.
 diff --git a/UI/GamepadEmu.cpp b/UI/GamepadEmu.cpp
 index 7ebba37..cad89c3 100644
 --- a/UI/GamepadEmu.cpp
@@ -527,7 +663,7 @@ index b7fbf18..2fe591c 100644
  	{"I_ICON_GOLD", false},
  	{"I_FOLDER", false},
 diff --git a/android/build.gradle.kts b/android/build.gradle.kts
-index ae1a498..2006ff3 100644
+index ae1a498..7a7d185 100644
 --- a/android/build.gradle.kts
 +++ b/android/build.gradle.kts
 @@ -118,7 +118,7 @@ android {
@@ -539,6 +675,15 @@ index ae1a498..2006ff3 100644
  		// Access the git version info via the extension
  		if (gitVersionName != "unknown") {
  			println("INFO: Overriding Android Version Name, Code: $gitVersionName $gitVersionCode")
+@@ -146,7 +146,7 @@ android {
+ 		}
+ 		create("optimized") {
+ 			isMinifyEnabled = false
+-			isJniDebuggable = true
++			isJniDebuggable = false
+ 			signingConfig = signingConfigs.getByName("debug")
+ 		}
+ 		getByName("release") {
 @@ -193,7 +193,7 @@ android {
  	productFlavors {
  		create("normal") {
@@ -548,6 +693,15 @@ index ae1a498..2006ff3 100644
  			dimension = "variant"
  			externalNativeBuild {
  				cmake {
+@@ -207,7 +207,7 @@ android {
+ 				}
+ 			}
+ 			ndk {
+-				abiFilters.addAll(listOf("armeabi-v7a", "arm64-v8a", "x86_64"))
++				abiFilters.addAll(((project.findProperty("swyAbis") as String?) ?: "armeabi-v7a,arm64-v8a").split(","))
+ 				// debugSymbolLevel = "FULL"  // These don't actually help much in the Google Play crash report. We do still have symbols locally.
+ 			}
+ 		}
 diff --git a/android/res/values/strings.xml b/android/res/values/strings.xml
 index cde748f..09867ff 100644
 --- a/android/res/values/strings.xml
