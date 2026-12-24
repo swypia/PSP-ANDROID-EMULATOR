@@ -15,6 +15,9 @@ Actions tab → **Build APK** → open the latest successful run → download **
 ## Firmware
 No Sony firmware or games are included.
 
+## Versions
+Edit the `VERSION` file (for example 0.1.0 to 0.2.0) and commit to build a new version.
+
 ## Licence
 GPL-2.0-or-later, as PPSSPP requires. PPSSPP is © its authors. Source for this build: the commit pinned in `.github/workflows/build-apk.yml`, plus `patches/`, `overlay/` and the changes made in that file.
 

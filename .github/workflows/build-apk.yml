@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['.github/workflows/build-apk.yml', 'patches/**', 'overlay/**']
+    paths: ['.github/workflows/build-apk.yml', 'patches/**', 'overlay/**', 'VERSION']
 
 permissions:
   contents: read
@@ -47,8 +47,14 @@ jobs:
           git apply --verbose _psp/patches/psp-emu.patch
           cp -r _psp/overlay/. .
           python3 _psp/patches/brand.py
+          # Our own version number, from the VERSION file
+          VERSION=$(tr -d '[:space:]' < _psp/VERSION)
           rm -rf _psp
-          # The version number comes from the git tag
+          sed -i "s/versionName = gitVersionName/versionName = \"$VERSION\"/; s/versionCode = gitVersionCode\$/versionCode = gitVersionCode + $GITHUB_RUN_NUMBER/" android/build.gradle.kts
+          sed -i "s/string(STRIP \${GIT_VERSION} GIT_VERSION)/&\n\tset(GIT_VERSION \"v$VERSION\")/" git-version.cmake
+          grep -q "versionName = \"$VERSION\"" android/build.gradle.kts
+          grep -q "set(GIT_VERSION \"v$VERSION\")" git-version.cmake
+          # Keeps Android's internal build number above earlier builds
           git tag -f "$PPSSPP_TAG"
           # Phones only: skip the x86_64 build to save time
           sed -i 's/"armeabi-v7a", "arm64-v8a", "x86_64"/"armeabi-v7a", "arm64-v8a"/' android/build.gradle.kts
