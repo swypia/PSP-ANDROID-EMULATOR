@@ -16,5 +16,3 @@ SwyPSP by swypia: first release.
 No games or Sony firmware are included.
 
 Built on PPSSPP 2.0.2, free software under GPL 2.0 or later. Source: this repository at this release's tag, plus the PPSSPP commit pinned in the workflow.
-
-**Installed an earlier copy of v0.1?** Uninstall it first. This build is signed with SwyPSP's own key, so it cannot install over the old one.
