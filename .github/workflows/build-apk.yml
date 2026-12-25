@@ -76,6 +76,28 @@ jobs:
           build armeabi-v7a arm32
           ls -l "$RUNNER_TEMP/out"
 
+      # Sign with SwyPSP's own key, kept in the repository's secrets
+      - name: Sign APKs
+        env:
+          KEYSTORE_BASE64: ${{ secrets.SWY_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.SWY_KEYSTORE_PASSWORD }}
+          CERT_SHA256: f7cf30a2a51eb4a35ab2e25ed7e32c566249824246e48a59a4659cf19003dcca
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ] || [ -z "$KEYSTORE_PASSWORD" ]; then
+            echo "::warning::Signing secrets are not set. These APKs use the public debug key and will not be released."
+            exit 0
+          fi
+          key="$RUNNER_TEMP/swypsp.jks"
+          trap 'rm -f "$key"' EXIT
+          echo "$KEYSTORE_BASE64" | base64 -d > "$key"
+          apksigner=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -n1)
+          for apk in "$RUNNER_TEMP"/out/*.apk; do
+            "$apksigner" sign --ks "$key" --ks-key-alias swypsp --ks-pass env:KEYSTORE_PASSWORD --key-pass env:KEYSTORE_PASSWORD "$apk"
+            "$apksigner" verify --print-certs "$apk" | grep -i "SHA-256 digest: $CERT_SHA256"
+          done
+          rm -f "$RUNNER_TEMP"/out/*.idsig
+          echo "SIGNED=yes" >> "$GITHUB_ENV"
+
       - name: Upload APK
         uses: actions/upload-artifact@v7
         with:
@@ -85,7 +107,7 @@ jobs:
 
       # One release per version: change VERSION to publish the next one
       - name: Publish release
-        if: github.ref == 'refs/heads/main'
+        if: github.ref == 'refs/heads/main' && env.SIGNED == 'yes'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
